@@ -15,6 +15,8 @@ public enum Constants {
         public static let service        = "iCloud"
         public static let headerVersion  = "1.0.1"
         public static let authApp        = "com.apple.gs.xcode.auth"
+        public static let clientBundleID = "com.SideStore.SideStore"
+        public static let clientAppName  = "SideStore"
         public static let userAgent      = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)"
     }
 
@@ -126,7 +128,8 @@ public enum Constants {
     }
 
     public enum Anisette {
-        public static let defaultClientInfo     = AnisetteConstants.defaultClientInfo
+        // "Mac OS X", not "macOS": GrandSlam answers a client info with "<macOS;" with HTTP 503.
+        public static let defaultClientInfo     = "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
         public static let defaultUserAgent      = AnisetteConstants.defaultUserAgent
 
         public enum URLs {
@@ -170,6 +173,8 @@ public enum GrandSlamAuthErrorCodes {
     public static let tooManyCodesRequested               = -20102
     public static let tooManyAttempts                     = -21668
     public static let rateLimited                         = -22411
+    public static let environmentMismatch                 = -29004
+    public static let unknownAccount                      = -20970
 }
 
 public enum DeveloperPortalResultCodes {

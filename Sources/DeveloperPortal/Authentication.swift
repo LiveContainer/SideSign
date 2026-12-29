@@ -321,10 +321,17 @@ public extension DeveloperPortal {
             "Content-Type": "text/x-xml-plist",
             "X-MMe-Client-Info": anisetteData.clientInfo,
             "Accept": "*/*",
-            "User-Agent": h.grandSlam.userAgent,
+            // The client that signs in has to be the one the anisette identity was made as.
+            "User-Agent": h.grandSlam.userAgent == Constants.GrandSlam.userAgent ? anisetteData.userAgent : h.grandSlam.userAgent,
             "Connection": "close"
         ]
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+
+        // Apple answers a password exchange that does not name its app with -20970.
+        if let operation = requestParameters["o"] as? String, operation == "init" || operation == "complete" {
+            request.setValue(Constants.GrandSlam.clientBundleID, forHTTPHeaderField: "X-Apple-I-Client-Bundle-Id")
+            request.setValue(Constants.GrandSlam.clientAppName, forHTTPHeaderField: "X-Apple-Client-App-Name")
+        }
 
         if let allHeaders = request.allHTTPHeaderFields {
             verboseLog("[SideSign] sendAuthenticationRequest HTTP headers: \(prettyJSONString(from: sanitizeHeadersForLogging(allHeaders)))")
@@ -340,6 +347,11 @@ public extension DeveloperPortal {
 
         let httpResponse = response as? HTTPURLResponse
         let statusCode = httpResponse?.statusCode ?? 0
+
+        if statusCode == HTTPStatusCodes.serviceUnavailable || statusCode == HTTPStatusCodes.tooManyRequests {
+            debugLog("[SideSign] Auth endpoint refused the request (HTTP \(statusCode))")
+            throw ServerError.underlyingError(code: statusCode, message: HTTPStatusCodes.localizedDescription(for: statusCode))
+        }
 
         guard !data.isEmpty else {
             debugLog("[SideSign] Auth endpoint returned 0 bytes (HTTP \(statusCode))")

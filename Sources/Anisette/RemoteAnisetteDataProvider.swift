@@ -74,15 +74,21 @@ public struct RemoteAnisetteDataProvider: AnisetteDataProvider, Sendable {
                 ]
                 postReq.httpBody = try JSONSerialization.data(withJSONObject: payload)
 
-                if let (data, response) = try? await URLSession.shared.data(for: postReq),
-                   let httpResp = response as? HTTPURLResponse, httpResp.isSuccess,
-                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
-                    if let result = json["result"], result == "GetHeadersError" {
-                        let msg = json["message"] ?? "GetHeadersError"
-                        throw AnisetteError.badServerResponse(statusCode: -1, payload: msg)
-                    }
-                    return try AnisetteDataResponse(from: json)
+                // No fallback to the v1 endpoint here: it answers for the server's own machine, not for the
+                // one this adi.pb belongs to, and Apple ends a session whose machine changes.
+                let (data, response) = try await URLSession.shared.data(for: postReq)
+                guard let httpResp = response as? HTTPURLResponse, httpResp.isSuccess else {
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+                    throw AnisetteError.badServerResponse(statusCode: status, payload: String(data: data, encoding: .utf8) ?? "")
                 }
+                guard let json = try JSONSerialization.jsonObject(with: data) as? [String: String] else {
+                    throw AnisetteError.invalidAnisetteData
+                }
+                if let result = json["result"], result == "GetHeadersError" {
+                    let msg = json["message"] ?? "GetHeadersError"
+                    throw AnisetteError.badServerResponse(statusCode: -1, payload: msg)
+                }
+                return try AnisetteDataResponse(from: json)
             }
         }
 

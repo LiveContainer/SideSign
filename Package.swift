@@ -70,6 +70,7 @@ let package = Package(
             name: "SideSignTests",
             dependencies: [
                 "SideSign",
+                "AnisetteKit",
                 "CodeSignKit",
                 "GSACryptoKit"
             ],
