@@ -126,8 +126,10 @@ public enum SignInFailover {
 
     /// Serial number sent while a new identity is set up. Measured by Sidelight (docs/apple-changes.md) on
     /// 26 December 2026: Apple took 43 of 43 identities set up with it and 0 of 26 without (-29004).
+    /// Apple began rejecting the all-zero `C02000000000` with -20970 on 1 January 2027, so this uses
+    /// `C02000010000` (matching upstream `nab138/isideload@be83b0a` / iLoader 2.4.9).
     /// It is nobody's: the fourth character of a real 12-character serial is a letter.
-    public static let setUpSerial = "C02000000000"
+    public static let setUpSerial = "C02000010000"
     /// Apple can stop taking the serial at any time. After this many refusals identities are set up without it.
     static let refusalsWithSetUpSerial = 2
 
@@ -202,6 +204,10 @@ public enum SignInFailover {
 
                         switch failure {
                         case .stop:
+                            // A saved identity provisioned with a retired serial (e.g. C02000000000) can
+                            // trigger -20970 during GrandSlam init before credentials are checked. Allow one
+                            // fresh-identity retry; any subsequent -20970 still stops immediately.
+                            if current.reusesSavedIdentity, isUnknownAccount(error) { continue }
                             throw error
                         case .identityMismatch:
                             mismatches += 1
@@ -226,6 +232,12 @@ public enum SignInFailover {
             }
         }
         throw lastError
+    }
+
+    private static func isUnknownAccount(_ error: Error) -> Bool {
+        guard let error = error as? ServerError,
+              case .underlyingError(let code, _) = error else { return false }
+        return code == GrandSlamAuthErrorCodes.unknownAccount
     }
 
     private static func refusedSetUp(_ error: Error) -> Bool {

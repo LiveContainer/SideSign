@@ -44,6 +44,13 @@ struct SignInFailoverTests {
                 == "<Mac15,7> <Mac OS X;27.0;26A5378j> <x>")
     }
 
+    @Test func setUpSerialUsesNonZeroSyntheticSerial() {
+        #expect(SignInFailover.setUpSerial == "C02000010000")
+        #expect(SignInFailover.setUpSerial != "C02000000000")
+        #expect(SignInFailover.setUpSerial.count == 12)
+        #expect(Array(SignInFailover.setUpSerial)[3] == "0")
+    }
+
     @Test func mismatchGetsNewIdentitiesOnTheSameServer() async {
         let r = await run([a, b]) { $0.number < 3 ? self.apple(-29004) : nil }
         #expect(r.error == nil)
@@ -85,6 +92,31 @@ struct SignInFailoverTests {
         #expect(r.attempts.map(\.server) == [b, b])
         #expect(r.attempts.map(\.reusesSavedIdentity) == [true, false])
         #expect(r.attempts.map(\.client) == [mac, mac])
+    }
+
+    @Test func savedIdentityUnknownAccountRetriesOnceWithFreshIdentity() async {
+        let recovered = await run([a, b], saved: (a, mac)) { $0.reusesSavedIdentity ? self.apple(-20970) : nil }
+        #expect(recovered.error == nil)
+        #expect(recovered.attempts.map(\.server) == [a, a])
+        #expect(recovered.attempts.map(\.reusesSavedIdentity) == [true, false])
+        #expect(recovered.attempts.map(\.sendsSetUpSerial) == [true, true])
+        #expect(recovered.attempts.map(\.client) == [mac, mac])
+
+        let genuineUnknown = await run([a, b], saved: (a, mac)) { _ in self.apple(-20970) }
+        #expect(genuineUnknown.error != nil)
+        #expect(genuineUnknown.attempts.map(\.server) == [a, a])
+        #expect(genuineUnknown.attempts.map(\.reusesSavedIdentity) == [true, false])
+    }
+
+    @Test func savedIdentityWrongPasswordAndRateLimitsStillStopAtOnce() async {
+        let wrong = await run([a, b], saved: (a, mac)) { _ in DeveloperPortalError.incorrectCredentials() }
+        #expect(wrong.attempts.count == 1)
+        let cancelled = await run([a, b], saved: (a, mac)) { _ in CancellationError() }
+        #expect(cancelled.attempts.count == 1)
+        for code in [429, -22411, -21668, -20102] {
+            let r = await run([a, b], saved: (a, mac)) { _ in self.apple(code) }
+            #expect(r.attempts.count == 1)
+        }
     }
 
     @Test func setUpSerialIsDroppedAfterTwoRefusals() async {
