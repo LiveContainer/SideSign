@@ -153,7 +153,7 @@ public extension AppGroup {
 
 public extension Data {
     var isPKCS12: Bool {
-        ASN1Helper.parseTLV(from: self)?.tag == 0x30
+        PKCS12Parser.parseSafeTLV(from: self)?.tag == 0x30
     }
 }
 
